@@ -10,7 +10,7 @@
 
 Industrial equipment doesn't ship with good documentation. You inherit systems designed in the 80s, modified in the 90s, retrofitted in the 2000s, and you have to integrate new machinery into the existing mess without breaking production.
 
-The six projects below span that problem space.
+The five projects below span that problem space.
 
 ---
 
@@ -51,11 +51,11 @@ The second thing: the study mattered more than the code. Nobody had asked whethe
 
 ## Project 3: Aluminum smelter crane retrofit
 
-*Controls Systems Engineer, Blackmon Industrial Electrical Services*
+*Controls Systems Specialist / Accounts Manager, Blackmon Industrial Electrical Services*
 
 **What it did**: Overhead crane that handled carbon block sequencing. After smelting, carbon blocks are hot and fragile. The crane had to pick a row of blocks from the press, organize them in a cooling array in a specific sequence, then hours later, pick them back up and load them onto the conveyor feeding the saw.
 
-**The problem inherited**: The existing PLC program was inconsistent. It missed blocks, required manual intervention, and ran at about 60% the speed it should. Debugging it was a nightmare — the program was 15,000 lines of ladder logic from 1998.
+**The problem inherited**: The existing PLC program was inconsistent. It missed blocks, required manual intervention, and ran well under the rate the mechanical system was capable of. Debugging it was a nightmare — a large, undocumented ladder-logic program written years earlier by someone long gone.
 
 **The solution**: Full rewrite from scratch. Instead of one giant state machine, I broke it into composable pieces:
 
@@ -66,28 +66,11 @@ The second thing: the study mattered more than the code. Nobody had asked whethe
 
 **What I learned**: The original program failed because it tried to be too clever. It modeled every possible edge case and got tangled in its own complexity. The rewrite succeeded because it modeled only the happy path clearly, then gave each exception its own simple handler. Clarity beats cleverness in production code.
 
-The time savings were real: 100 blocks/hour instead of 60. That translated to 20 blocks/day that didn't need to be re-run, which at a smelter with high re-work costs, pays for the engineering in a month.
+The throughput gain was real and the manual interventions largely stopped, which at a smelter with high re-work costs is where the money is. I don't have the shift reports in front of me, so I'm not going to put a number on it I can't source.
 
 ---
 
-## Project 4: Glass bottle line kick-out controls
-
-**What it did**: Formed glass bottles come off the forming machine at high speed and need to be spaced evenly onto a conveyor. If spacing is wrong (too close → bottles jam, too far apart → gaps), downstream packaging jams.
-
-**The challenge**: The spacing has to be controlled by a mechanical arm (the "kick-out") that pushes bottles onto the conveyor. The timing depends on the forming machine's cycle rate (which varies), the conveyor speed (which should be constant but fluctuates), and the air gap needed between bottles (tight but positive).
-
-**The solution**: Closed-loop control on the conveyor speed sensor. Every bottle that comes out of the forming machine triggers a sensor. That signal hits the PLC. The PLC calculates where the next bottle needs to go based on conveyor speed and the target spacing, and coordinates the kick-out arm to push it at exactly the right moment.
-
-The trick is precision. A 50ms delay is death — the bottle either jams with the previous one or flies off the conveyor. The solution required:
-- Tight interrupt handling (sensor → PLC decision → actuator in <30ms)
-- Smooth ramp-up of the kick-out arm (no sudden accelerations that would bounce the bottle)
-- Feedback from the conveyor to confirm spacing is good, with automatic re-trim if drift occurs
-
-**What I learned**: Timing controls on high-speed mechanical systems are where software design meets mechanical reality. You can't ignore either side. A perfect algorithm that doesn't account for motor inertia or arm deceleration distance is useless.
-
----
-
-## Project 5: Plant-wide network architecture (ice cream facility)
+## Project 4: Plant-wide network architecture (ice cream facility)
 
 **What it did**: Connected an entire ice cream production facility — 4 lines, each with 10-15 machines, all feeding data up to a unified plant visibility system.
 
@@ -118,17 +101,19 @@ Five years later, that architecture is still running. It's reliable because it's
 
 ---
 
-## Project 6: Glass container plant — timing adjustment moved into software
+## Project 5: Glass container line — timing adjustment moved into software
 
-*Controls Systems Engineer, Blackmon Industrial Electrical Services*
+*Controls Systems Specialist / Accounts Manager, Blackmon Industrial Electrical Services*
 
-**What it did**: Container line running everything from one-gallon jugs down to quart mason jars. Spacing and timing drifted over a run, and correcting it was a hardware adjustment — someone physically re-trimming the machine.
+**What it did**: Stepper motors kicked formed containers out onto the conveyor, and the spacing between them has to be right — too close and they jam downstream, too far and packaging starves. One line ran the full range, one-gallon jugs down to quart mason jars.
 
-**The problem**: A mechanical adjustment means stopping, adjusting, restarting, and checking. Drift is continuous and the correction was discrete and expensive, so operators tolerated bad spacing until it got bad enough to justify the stop. Downtime attributable to it ran roughly four to six hours a week.
+**The problem**: The motors drift. Spacing degrades gradually, and the fix was physical — loosen the mount, slide it in its slot, re-tighten, guess, run it, check, repeat. A stopped line and a wrench, at whatever resolution the slot happened to give you. Because the correction was expensive and discrete while the drift was continuous, operators tolerated bad spacing until it got bad enough to justify the shutdown. Downtime from that cause ran roughly four to six hours a week.
 
-**The solution**: Rewrote the HMI so the timing correction became a software setpoint, adjustable to a tenth of a second, from the panel, without stopping the line. Same physical machine, same sensors — the change was moving the correction from a wrench to a number an operator could type.
+The container range is what made it hard. A gallon jug and a quart mason jar have different mass, different geometry, different center of gravity — the kick timing that's right for one is wrong for the other. That's a wide span for a mechanical slot adjustment to cover.
 
-After the rewrite, downtime from that cause ran under an hour a week.
+**The solution**: Rewrote the HMI's timing adjustment page so the correction became a software setpoint, adjustable to a tenth of a second, from the panel, without stopping the line. Same machine, same motors — the change was moving the correction from a wrench to a number an operator could type, at finer resolution than the physical method could reach.
+
+After the rewrite, downtime from that cause ran under an hour a week. That's my recollection rather than a figure off a downtime report, so treat it as the range it is.
 
 **What I learned**: The highest-leverage controls work is often not a better algorithm. It's noticing that a correction people already know how to make is gated behind a procedure expensive enough that they don't make it. Move the adjustment to where the operator already is and the problem mostly solves itself.
 
@@ -160,6 +145,6 @@ That's the foundation of the FDE work. The domain changes (robotics → SaaS, PL
 
 ---
 
-**Worked at**: Blackmon Industrial Electrical Services, a tier-1 automotive lighting supplier, and controls integrators across the Missouri Bootheel and northeast Arkansas. Later ran my own controls and automation firm, Hardluck Industries.  
+**Worked at**: Blackmon Industrial Electrical Services, a tier-1 automotive lighting supplier, and controls integrators across the Missouri Bootheel and northeast Arkansas. Later founded my own controls and automation firm, Hardluck Industries.  
 **Span**: 2011–2026  
 **Status**: Still shipping — current work in field service and AI infrastructure uses these same patterns
