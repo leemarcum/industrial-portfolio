@@ -35,17 +35,23 @@ The six projects below span that problem space.
 
 **What it did**: Multi-axis robot that applied structural adhesive and inserted screws into headlamp assemblies on a tier-1 automotive supplier line.
 
-**The challenge**: Headlamps are high-precision optical assemblies. The adhesive has to cure for 30 seconds, but the line can't wait. The screw holes have to be aligned to ±0.5mm or the lens-to-housing fit doesn't work. The robot cycles 3000+ times per shift.
+**The challenge**: Headlamps are high-precision optical assemblies, and the real question wasn't how to program the robot — it was how much of the job the robot should do. The alternative was a split path: robot lays adhesive and sets the lens, then the assembly has to cool enough for a person to handle it, then an operator drives the fasteners by hand.
 
-**The solution**: Pre-cured substrate with position-locked tooling. The robot places the lens with mechanical registration (it can't go wrong by more than 0.3mm), then applies adhesive around the perimeter, then inserts screws while the adhesive is still green (partially cured). The timing had to be cycle-locked to the curing window — too soon and adhesive isn't there, too late and it's already hard.
+I was assigned the human-versus-robot efficiency study that decided it. The finding that settled the architecture was that the cooling wait and the manual fastener step only exist because a *person* has to pick the assembly up. Keep it in the fixture and the wait disappears with it.
 
-The trickiest part: screw insertion at speed. A typical "just drive the screw" approach stalls out. The solution was ramp-up speed (low torque initially, increasing as the screw engages), with stall detection to prevent cross-threading. If stall happens, the arm backs out, realigns, and tries again.
+**The solution**: The robot owns the whole sequence — adhesive application, lens placement, tool change, fastener insertion — on a Yaskawa/Motoman platform. The assembly never leaves the fixture, so there is no cool-to-handle delay in the cycle at all.
 
-**What I learned**: Automotive suppliers care about one thing: yield rate. Every assembly that comes off the line has to be good. That's where the engineering effort goes — not the happy path, but the exception handling. The 3000+ cycles per shift means if you have a 0.1% failure rate, you're rejecting 3 assemblies per day. The design has to drive the failure rate toward zero.
+The trickiest part was fastener insertion at speed. A "just drive the screw" approach stalls out. The solution was a torque ramp — low initially, increasing as the fastener engages — with stall detection to prevent cross-threading. On a stall the arm backs out, realigns, and retries.
+
+**What I learned**: Automotive suppliers care about one thing: yield rate. Every assembly that comes off the line has to be good. That's where the engineering effort goes — not the happy path, but the exception handling. At production volume a fractional-percent failure rate is still scrap every single shift, so the design has to drive it toward zero rather than merely make the happy path fast.
+
+The second thing: the study mattered more than the code. Nobody had asked whether the cooling wait was a property of the adhesive or a property of the handoff. It was the handoff.
 
 ---
 
 ## Project 3: Aluminum smelter crane retrofit
+
+*Controls Systems Engineer, Blackmon Industrial Electrical Services*
 
 **What it did**: Overhead crane that handled carbon block sequencing. After smelting, carbon blocks are hot and fragile. The crane had to pick a row of blocks from the press, organize them in a cooling array in a specific sequence, then hours later, pick them back up and load them onto the conveyor feeding the saw.
 
@@ -112,21 +118,19 @@ Five years later, that architecture is still running. It's reliable because it's
 
 ---
 
-## Project 6: Glass factory control system
+## Project 6: Glass container plant — timing adjustment moved into software
 
-**What it did**: Controls for a glass bottle forming and curing line — timing and temperature sequencing for bottles as they move through the forming machine.
+*Controls Systems Engineer, Blackmon Industrial Electrical Services*
 
-**The challenge**: Glass forming requires precise timing. A bottle has to spend exactly 2.3 seconds in the forming chamber, then move to cooling stage 1 (80°C) for 45 seconds, then stage 2 (40°C) for 60 seconds, then stage 3 (ambient) for another 30 seconds. Any variance and the bottle either cracks or isn't fully formed.
+**What it did**: Container line running everything from one-gallon jugs down to quart mason jars. Spacing and timing drifted over a run, and correcting it was a hardware adjustment — someone physically re-trimming the machine.
 
-The old system was hard-coded timing. Every bottle assumed the same dwell time in each stage. But if the forming machine slowed down (thermal creep, mechanical wear), bottles stayed in stages longer and over-cooled. If it sped up, under-cooling. The system had to adapt.
+**The problem**: A mechanical adjustment means stopping, adjusting, restarting, and checking. Drift is continuous and the correction was discrete and expensive, so operators tolerated bad spacing until it got bad enough to justify the stop. Downtime attributable to it ran roughly four to six hours a week.
 
-**The solution**: Proportional feedback on chamber temperature. The PLC measures the actual temperature at each stage and adjusts the bottle's dwell time. If stage 1 is running 5°C cooler than target, extend dwell by 8%. If stage 2 is above target, reduce dwell.
+**The solution**: Rewrote the HMI so the timing correction became a software setpoint, adjustable to a tenth of a second, from the panel, without stopping the line. Same physical machine, same sensors — the change was moving the correction from a wrench to a number an operator could type.
 
-The math: `dwell_time = base_time * (target_temp / actual_temp)^scaling_factor`
+After the rewrite, downtime from that cause ran under an hour a week.
 
-The scaling factor was tuned empirically (what ratio of temperature difference to time adjustment minimizes defects). It took two days of test runs to get it right, but once tuned, the system ran rock-steady.
-
-**What I learned**: Adaptive control teaches you humility. The first instinct is "let's get the system perfectly calibrated so it never needs adjustment." Reality doesn't work that way. Mechanical systems drift. Tuning a system to be adaptive (respond to real measurements, not setpoints) is actually simpler and more robust than trying to engineer away the drift.
+**What I learned**: The highest-leverage controls work is often not a better algorithm. It's noticing that a correction people already know how to make is gated behind a procedure expensive enough that they don't make it. Move the adjustment to where the operator already is and the problem mostly solves itself.
 
 ---
 
@@ -156,15 +160,6 @@ That's the foundation of the FDE work. The domain changes (robotics → SaaS, PL
 
 ---
 
-## Files
-
-- This README
-- `ice-cream-plant-network-diagram.png` — the four-line layout and data flow
-- `cooling-array-sequence-diagram.txt` — how the smelter crane sequences blocks
-- `glass-kiln-feedback-formula.md` — the adaptive control equation and tuning notes
-
----
-
-**Worked at**: Blackmon Industries, Hardluck Industries (consulting), others  
-**Span**: 2009–2026  
+**Worked at**: Blackmon Industrial Electrical Services, a tier-1 automotive lighting supplier, and controls integrators across the Missouri Bootheel and northeast Arkansas. Later ran my own controls and automation firm, Hardluck Industries.  
+**Span**: 2011–2026  
 **Status**: Still shipping — current work in field service and AI infrastructure uses these same patterns
